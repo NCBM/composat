@@ -58,6 +58,41 @@ puts that decision back but with nobody awake to make it.
 The retry is the caller's answer to a refusal; a hook has the opposite problem, since it runs *inside*
 the call and cannot retry its way out of waiting for it ([what a hook must not wait for](what-a-hook-must-not-wait-for.md)).
 
+## A cancellation ends one attempt
+
+A host is cancelled all the time: a deploy's grace period runs out, the client that sent an admin
+request goes away, the loop starts shutting down. The cancellation ends *that attempt*, and the key
+keeps whatever the attempt had done to it.
+
+Three facts survive a `CancelledError`, and each one has a reading on the assembly:
+
+- **The claim goes back.** `in_transit(key)` answers `None` again. A key that stopped halfway through
+  a teardown answers the same, so a claim says where a move is up to, and the level is what the host
+  acts on.
+- **The moves already made stay made.** A batch cancelled between two keys leaves some up and the rest
+  where they were. The report went with the caller, so the table is the record the host reads
+  afterwards — `keys()` and `instance()`.
+- **Every instance the attempt dropped from the table with its teardown unfinished is owed.**
+  `keys()` lists it, `instance()` answers nothing for it, and `stop` pays it. A swap cut while the old
+  generation drains leaves that same debt, and the next `stop` finishes the generation off
+  ([ADR 0008](../adr/0008-an-instance-the-table-dropped-stays-the-tables-to-shut-down.md)).
+
+Give every teardown a second chance, and the host's answer becomes the call it already runs, whatever
+the previous one did: a teardown is `stop(*assembly.keys())`, and a second `stop` pays what the first
+left. Start it as a task, await that task under `asyncio.shield`, and after a cancellation await the
+same task again — a task answers the same result however many times it is awaited, and every instance
+is entered again from the level the first attempt reached.
+
+Two consequences on the other side of the call:
+
+- **A hook that was cut runs again**, from the level it reached, which is why the drain row of
+  [what a hook must not wait for](what-a-hook-must-not-wait-for.md) asks for one that is harmless on
+  the second entry.
+- **The events the attempt produced are delivered anyway.** Staging happens before the hook and
+  delivery is the call's `finally`, so an observer's ledger records the moves that happened even when
+  the call that made them was cancelled. That is what makes it worth reading after an interrupted
+  deploy.
+
 ## The three numbers
 
 There are exactly three durations in this shape, and they are chosen in this order:
