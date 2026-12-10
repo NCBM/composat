@@ -192,7 +192,10 @@ def test_a_session_lives_across_requests_until_it_is_gone() -> None:
             assert bye.status == 204
             assert after.bodies() == [b"acme:1/1:d\n", b""]
             # An idle session is replaced by the next request, on this deployment's rule, not the clock's.
-            app.clock = lambda: 10**6
+            # The base comes from the deployment's own clock, so this asks for a reading past the ttl
+            # wherever that clock starts.
+            later = app.clock() + app.ttl + 1
+            app.clock = lambda: later
             idle = await post(app, "/acme", client="s2", body=b"e")
             assert idle.bodies() == [b"acme:1/1:e\n", b""]
             assert tally.written == 5
