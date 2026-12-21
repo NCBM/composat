@@ -28,3 +28,4 @@ class RequirementSpec:
     extras: tuple[object, ...] = ()
     #: The field type beneath Annotated, when it differs from the service supplying it.
     projection: object | None = None
+    explicit_projection: bool = False

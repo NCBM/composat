@@ -46,6 +46,26 @@ def test_projection_annotations() -> None:
         conflict()
 
 
+def test_default_policy_requires_a_projection_rule() -> None:
+    asyncio.run(check_missing_rule())
+
+
+async def check_missing_rule() -> None:
+    registry = ComponentRegistry()
+    _ = registry.declare_all((Declaration(Store), Declaration(Reader)))
+    assembly = Assembly(registry, up={})
+    key = ComponentKey(ComponentIdentity.of(Reader))
+    try:
+        _ = await assembly.start(key, strict=True)
+        reader = assembly.instance(key)
+        assert isinstance(reader, Reader)
+        assert reader.store is assembly.instance(ComponentKey(ComponentIdentity.of(Store)))
+        with pytest.raises(ValueError, match="names requires a projection rule"):
+            _ = reader.names
+    finally:
+        _ = await assembly.stop(*assembly.keys())
+
+
 def test_projection() -> None:
     asyncio.run(check_projection())
 

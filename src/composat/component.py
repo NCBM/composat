@@ -116,7 +116,9 @@ class _Bound:
                 raise ValueError(f"{owner.__qualname__}.{name} has a conflicting projection type")
             if self.contract is None:
                 raise ValueError("a projection needs a service")
-            self.spec = RequirementSpec(name, self.contract, self.metadata + extras, self.view)
+            self.spec = RequirementSpec(
+                name, self.contract, self.metadata + extras, self.view, explicit_projection=True
+            )
             return self.spec
         named = _is_contract(peeled)
         if self.contract is not None and named is not None and named is not self.contract:

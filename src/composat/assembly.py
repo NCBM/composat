@@ -267,6 +267,8 @@ def answering_from(
         level = instance.state.state
         if readable is not None and level not in readable:
             raise ServiceNotUpError(provider, asked_from=key, level=level)
+        if requirement.explicit_projection:
+            raise ValueError(f"{requirement.name} requires a projection rule; install projecting()")
         return instance
 
     return Policy(resolve, candidates)

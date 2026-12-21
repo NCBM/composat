@@ -10,9 +10,10 @@ def projecting(policy: Policy, view: Callable[[object, RequirementSpec, Reclaima
     """The view owns type checks and registers any per-read cleanup with effects."""
 
     def resolve(key: ComponentKey, spec: RequirementSpec, effects: Reclaimable, /) -> object:
-        provider = policy(key, spec, effects)
         if spec.projection is None:
-            return provider
+            return policy(key, spec, effects)
+        raw = RequirementSpec(spec.name, spec.service, spec.extras)
+        provider = policy(key, raw, effects)
         return view(provider, spec, effects)
 
     return Policy(resolve, policy.places)
