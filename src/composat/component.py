@@ -161,7 +161,17 @@ class _Bound:
 
 
 def project[T](service: type[object], view: type[T], /, *metadata: object) -> T:
-    """Declare a typed field for a projecting policy. Factory metadata precedes Annotated extras."""
+    """Declare a field read as a view of ``service``, built by whatever rule interprets projections.
+
+    ``region = project(Settings, str, "region")`` asks for ``Settings`` and reads back a ``str``. The
+    dependency graph sees only ``Settings``, so several views of one service are one edge and one
+    instance; ``view`` says what the field reads as, and is not a contract anything is bound to.
+
+    ``metadata`` is what the view is asked for, written before any ``Annotated`` metadata, which
+    follows it. Answers are built on each read by a rule that interprets projections
+    (``composat.std.projection.projecting``); the default rule refuses one, because a provider handed
+    back where a view was declared is a wrong answer the framework can see coming.
+    """
     if _is_contract(service) is None:
         raise ValueError("a projection needs a component or protocol")
     return cast("T", _Bound(service, view=view, metadata=metadata))
