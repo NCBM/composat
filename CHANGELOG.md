@@ -3,6 +3,13 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `project()` declares a typed view of a service. `composat.std.projection.projecting()` applies
+  a view factory on each read and preserves the underlying policy’s scope lookup.
+
 ## 1.0.2
 
 ### Fixed
