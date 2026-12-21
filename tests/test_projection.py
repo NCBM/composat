@@ -1,6 +1,8 @@
 import asyncio
 from typing import Annotated, cast
 
+import pytest
+
 from composat import (
     Assembly,
     Component,
@@ -91,3 +93,45 @@ async def check_lifetimes() -> None:
         _ = await assembly.stop(*assembly.keys())
     assert released.count(old) == 2
     assert released.count(new) == 1
+
+
+def test_failed_projection_can_be_retried_within_a_call() -> None:
+    asyncio.run(check_retry())
+
+
+async def check_retry() -> None:
+    registry = ComponentRegistry()
+    _ = registry.declare_all((Declaration(Store), Declaration(Reader)))
+    up: dict[ComponentKey, Component] = {}
+    attempts: list[int] = []
+    released: list[int] = []
+
+    def view(_provider: object, spec: RequirementSpec, effects: Reclaimable) -> object:
+        attempt = len(attempts)
+        attempts.append(attempt)
+        _ = effects.put(lambda: released.append(attempt))
+        if attempt == 0:
+            raise ValueError("view unavailable")
+        return list(spec.extras)
+
+    rule = projecting(default_rule(registry, up), view)
+    assembly = Assembly(registry, up=up, rule=rule)
+    key = ComponentKey(ComponentIdentity.of(Reader))
+    try:
+        _ = await assembly.start(key, strict=True)
+        reader = assembly.instance(key)
+        assert isinstance(reader, Reader)
+
+        async def consume(reader: Reader) -> None:
+            async with open_call(key, rule):
+                with pytest.raises(ValueError, match="view unavailable"):
+                    _ = reader.names
+                assert reader.names == ["names"]
+                raise RuntimeError("consumer failed")
+
+        with pytest.raises(RuntimeError, match="consumer failed"):
+            await consume(reader)
+        assert sorted(released) == [0, 1]
+    finally:
+        _ = await assembly.stop(*assembly.keys())
+    assert sorted(released) == [0, 1]
