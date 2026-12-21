@@ -19,6 +19,7 @@ from composat import (
     requirements_of,
 )
 from composat.std.projection import projecting
+from composat.std.root import answering_from_the_root
 
 
 class Store(Component): ...
@@ -174,3 +175,53 @@ async def check_retry() -> None:
     finally:
         _ = await assembly.stop(*assembly.keys())
     assert sorted(released) == [0, 1]
+
+
+def test_root_views_follow_swaps_and_close_independently() -> None:
+    asyncio.run(check_root_views())
+
+
+async def check_root_views() -> None:
+    registry = ComponentRegistry()
+    _ = registry.declare_all((Declaration(Store), Declaration(Reader, "a"), Declaration(Reader, "b")))
+    up: dict[ComponentKey, Component] = {}
+
+    def view(provider: object, spec: RequirementSpec, effects: Reclaimable) -> object:
+        assert isinstance(provider, Store)
+        values = [str(id(provider)), spec.name]
+        _ = effects.put(values.clear)
+        return values
+
+    rule = projecting(answering_from_the_root(registry, up, only={Store}), view)
+    assembly = Assembly(registry, up=up, rule=rule)
+    root = ComponentKey(ComponentIdentity.of(Store))
+    a, b = (ComponentKey(ComponentIdentity.of(Reader), name) for name in ("a", "b"))
+    try:
+        _ = await assembly.start(root, a, b, strict=True)
+        one, two = assembly.instance(a), assembly.instance(b)
+        assert isinstance(one, Reader) and isinstance(two, Reader)
+        original = one.store
+        assert original is two.store
+        retained = two.names
+        ready: asyncio.Future[list[str]] = asyncio.get_running_loop().create_future()
+
+        async def consume(reader: Reader) -> None:
+            async with open_call(a, rule):
+                ready.set_result(reader.names)
+                _ = await asyncio.Event().wait()
+
+        task = asyncio.create_task(consume(one))
+        short = await asyncio.wait_for(ready, 2)
+        _ = task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert not short and retained
+        _ = await assembly.replace(root, Declaration(Store))
+        assert one.store is two.store and one.store is not original
+        current = two.names
+        assert current != retained
+        _ = await assembly.stop(a)
+        assert retained and current
+    finally:
+        _ = await assembly.stop(*assembly.keys())
+    assert not retained and not current
