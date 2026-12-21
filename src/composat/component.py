@@ -95,7 +95,11 @@ class _Bound:
     #: The requirement as the registry and the assembly read it; ``None`` until the class is settled.
     spec: RequirementSpec | None = None
 
-    def __init__(self, contract: type[object] | None = None) -> None:
+    def __init__(
+        self, contract: type[object] | None = None, *, view: object = None, metadata: tuple[object, ...] = ()
+    ) -> None:
+        self.view: object = view
+        self.metadata: tuple[object, ...] = metadata
         self.contract = contract
 
     def settle(self, name: str, annotation: object, owner: type[object]) -> RequirementSpec:
@@ -107,6 +111,13 @@ class _Bound:
         annotation names nothing a requirement could ever be answered by.
         """
         peeled, extras = _unwrap(annotation)
+        if self.view is not None:
+            if peeled is not None and peeled != self.view:
+                raise ValueError(f"{owner.__qualname__}.{name} has a conflicting projection type")
+            if self.contract is None:
+                raise ValueError("a projection needs a service")
+            self.spec = RequirementSpec(name, self.contract, self.metadata + extras, self.view)
+            return self.spec
         named = _is_contract(peeled)
         if self.contract is not None and named is not None and named is not self.contract:
             asked, said = self.contract.__qualname__, named.__qualname__
@@ -145,6 +156,13 @@ class _Bound:
     def __set__(self, instance: Component, value: object) -> None:
         field = "this field" if self.spec is None else self.spec.name
         raise AttributeError(f"{field} resolves to the instance that answers it, and is not assignable")
+
+
+def project[T](service: type[object], view: type[T], /, *metadata: object) -> T:
+    """Declare a typed field for a projecting policy. Factory metadata precedes Annotated extras."""
+    if _is_contract(service) is None:
+        raise ValueError("a projection needs a component or protocol")
+    return cast("T", _Bound(service, view=view, metadata=metadata))
 
 
 def require[T](contract: type[T] | None = None) -> T:

@@ -27,6 +27,7 @@ from .component import Component as Component
 from .component import RequirementResolver as RequirementResolver
 from .component import attach as attach
 from .component import capabilities_of as capabilities_of
+from .component import project as project
 from .component import reopen_epoch as reopen_epoch
 from .component import require as require
 from .component import requirements_of as requirements_of

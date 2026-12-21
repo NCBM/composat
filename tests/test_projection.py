@@ -1,5 +1,5 @@
 import asyncio
-from typing import Annotated, cast
+from typing import Annotated, assert_type, final
 
 import pytest
 
@@ -14,7 +14,9 @@ from composat import (
     RequirementSpec,
     default_rule,
     open_call,
+    project,
     require,
+    requirements_of,
 )
 from composat.std.projection import projecting
 
@@ -22,9 +24,26 @@ from composat.std.projection import projecting
 class Store(Component): ...
 
 
+@final
 class Reader(Component):
     store: Store = require()
-    names: Annotated[list[str], "names"] = cast("list[str]", cast("object", require(Store)))
+    names = project(Store, list[str], "names")
+
+
+def test_projection_annotations() -> None:
+    class Combined(Component):
+        items: Annotated[list[str], "second"] = project(Store, list[str], "first")
+
+    assert requirements_of(Combined)[0].extras == ("first", "second")
+
+    def conflict() -> None:
+        class Conflict(Component):
+            items: object = project(Store, list[str])
+
+        _ = requirements_of(Conflict)
+
+    with pytest.raises(ValueError, match="conflicting projection"):
+        conflict()
 
 
 def test_projection() -> None:
@@ -49,7 +68,7 @@ async def check_projection() -> None:
         reader = assembly.instance(key)
         assert isinstance(reader, Reader)
         store = reader.store
-        assert reader.names == ["names"]
+        assert assert_type(reader.names, list[str]) == ["names"]
         assert not released
     finally:
         _ = await assembly.stop(*assembly.keys())
@@ -126,7 +145,7 @@ async def check_retry() -> None:
             async with open_call(key, rule):
                 with pytest.raises(ValueError, match="view unavailable"):
                     _ = reader.names
-                assert reader.names == ["names"]
+                assert assert_type(reader.names, list[str]) == ["names"]
                 raise RuntimeError("consumer failed")
 
         with pytest.raises(RuntimeError, match="consumer failed"):
