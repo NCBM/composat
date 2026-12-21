@@ -26,3 +26,5 @@ class RequirementSpec:
     name: str
     service: type[object]
     extras: tuple[object, ...] = ()
+    #: The field type beneath Annotated, when it differs from the service supplying it.
+    projection: object | None = None

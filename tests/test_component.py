@@ -7,7 +7,7 @@ framework decides what to look at.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Protocol, override
+from typing import TYPE_CHECKING, Annotated, Protocol, cast, override
 
 import pytest
 
@@ -18,6 +18,13 @@ from composat.spec import RequirementSpec
 
 class Store(Component):
     """A leaf: no requirements of its own."""
+
+
+def test_projection_keeps_field_type_and_provider_separate() -> None:
+    class Reader(Component):
+        items: Annotated[list[str], "latest"] = cast("list[str]", cast("object", require(Store)))
+
+    assert requirements_of(Reader) == (RequirementSpec("items", Store, ("latest",), list[str]),)
 
 
 class CacheService(Protocol):

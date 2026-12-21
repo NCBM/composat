@@ -115,7 +115,8 @@ class _Bound:
         if contract is None:
             where = "names no contract" if annotation is None else "names something that is not a contract"
             raise ValueError(f"{owner.__qualname__}.{name} is a requirement whose annotation {where}")
-        self.spec = RequirementSpec(name, contract, extras)
+        projection = None if peeled is contract else peeled
+        self.spec = RequirementSpec(name, contract, extras, projection)
         return self.spec
 
     def __get__(self, instance: Component | None, owner: type[object] | None = None) -> object:
