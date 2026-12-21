@@ -18,6 +18,7 @@ cases — `pdm run pytest` runs them alongside the unit cases in `tests/`.
 | `watch` | a burst of edits folded into one reload, with the loop and the timer owned by the scope |
 | `interfaces` | a requirement written as a protocol, and the binding that says what answers it |
 | `doubles` | a component driven by a rule of its own, with no assembly at all |
+| `projected_settings` | one instance read as a region string and a retry count, through a rule that builds both |
 
 `support.py` holds the two helpers they share, and `conftest.py` takes back the modules a case loaded.
 
