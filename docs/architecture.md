@@ -5,7 +5,7 @@ the modules fit, and what holds across all of them.
 
 ```mermaid
 flowchart TB
-    std["std: drain, pluggable, root, wait"]
+    std["std: drain, pluggable, projection, root, wait"]
     assembly["assembly"]
     registry["registry"]
     component["component, manager, loader"]
@@ -27,7 +27,7 @@ upwards.
 
 | layer | modules | owns | may import |
 |---|---|---|---|
-| deployment | `std.*` | draining, waiting out a swap, answering from the root, moving a loaded module onto a new generation | the package surface |
+| deployment | `std.*` | draining, waiting out a swap, answering from the root, projecting a resolved service, moving a loaded module onto a new generation | the package surface |
 | verbs | `assembly` | one instance per key, the rule a requirement is answered by, the batch verbs and their reports | everything below |
 | order | `registry` | declarations, the identity graph, and the order they imply | declaration, lifetime, foundations |
 | declaration | `component`, `manager`, `loader` | what a type declares, what drives an instance through its levels, what a path holds | lifetime, foundations |
@@ -81,6 +81,9 @@ reading them in this order means never meeting a symbol that has not been introd
    `unload`, and a key the table does not place at all — reaches whatever the assembly holds. So a
    component that has been stopped still reads its own fields: what `quiesce` takes away is the work
    that arrives *through* it, not what it can do to itself (`composat.state.READABLE`).
+10. **The service determines the dependency edge.** The registry resolves `RequirementSpec.service`
+    to a provider identity. `std.projection` keeps the policy's candidate addresses and builds the
+    field value from the instance found there ([ADR 0009](adr/0009-a-requirement-may-project-a-service.md)).
 
 ## A rule with levels in it
 
